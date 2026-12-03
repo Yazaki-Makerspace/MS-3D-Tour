@@ -316,7 +316,7 @@ function applyLook(name) {
   }
   bloom.enabled = !!t.bloom && innerWidth >= 700; if (t.bloom) { bloom.strength = t.bloom.strength; bloom.radius = t.bloom.radius; bloom.threshold = t.bloom.threshold; }
   for (const b of $('#looks').children) b.setAttribute('aria-pressed', b.dataset.look === name);
-  try { localStorage.setItem('ms3d-look', name); } catch {}
+  if (!new URLSearchParams(location.search).get('look')) try { localStorage.setItem('ms3d-look', name); } catch {}
   showSel();
 }
 for (const n of LOOKS) { const b = document.createElement('button'); b.dataset.look = n; b.textContent = TH[n].title; b.onclick = () => applyLook(n); $('#looks').append(b); }
@@ -488,7 +488,10 @@ function resize() {
   renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
+// ?look=area-colour locks the page to one look and hides the look buttons (used by the SharePoint About page).
+const LOCK = new URLSearchParams(location.search).get('look');
 let saved = 'realistic'; try { saved = localStorage.getItem('ms3d-look') || saved; } catch {}
+if (LOOKS.includes(LOCK)) { saved = LOCK; $('#looks').style.display = 'none'; }
 applyLook(LOOKS.includes(saved) ? saved : 'realistic'); setWalls(false);
 camera.position.set(C.x + span * .75, span * .95, C.z + span * .95); controls.target.set(C.x, 0, C.z + span * .04);
 if (!fromHash()) home();
