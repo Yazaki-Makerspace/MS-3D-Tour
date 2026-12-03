@@ -1,0 +1,467 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Makerspace 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=National+Park:wght@400..800&family=Nunito+Sans:opsz,wght@6..12,400..800&display=swap">
+<style>
+/* Layout: the model fills the screen; a brand plate + controls float top-left, the info card floats bottom-right (a bottom sheet on phones).
+   One model (makerspace.glb, built from the master .blend), four looks (themes/*.json). Page chrome follows the look's light or dark mode. */
+:root {
+  --paper: #f8f6f2; --ink: #0f1f23; --muted: #55646a; --line: #ddd6ca; --wood: #8a5a2b;
+  --surface: rgba(248, 246, 242, .93); --hover: rgba(15, 31, 35, .07); --shadow: 0 12px 32px rgba(15, 31, 35, .16);
+  --scene: #e9e6df; --label: #0f1f23; --halo: #f8f6f2;
+  --display: "National Park", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --body: "Nunito Sans", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --mono: "Courier Prime", "Courier New", ui-monospace, monospace;
+}
+:root[data-mode="dark"] {
+  --paper: #0f1f23; --ink: #eef3f2; --muted: #9db0b3; --line: rgba(255, 255, 255, .14);
+  --surface: rgba(10, 22, 26, .84); --hover: rgba(255, 255, 255, .08); --shadow: 0 12px 32px rgba(0, 0, 0, .45); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; }
+body { margin: 0; background: var(--scene); color: var(--ink); font: 15px/1.45 var(--body); overflow: hidden; transition: background .4s; }
+#stage { position: relative; height: 100%; overflow: clip; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+#labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#labels.off { display: none; }
+.room-label { position: absolute; left: 0; top: 0; white-space: nowrap; font: 800 12.5px/1.1 var(--display); letter-spacing: .03em; text-transform: uppercase; color: var(--label);
+  text-shadow: 0 0 4px var(--halo), 0 0 4px var(--halo), 0 0 2px var(--halo); display: flex; align-items: center; gap: 6px; pointer-events: auto; cursor: pointer; background: none; border: 0; padding: 4px; }
+.room-label i { width: 8px; height: 8px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px var(--halo); }
+.room-label.minor { font-size: 10.5px; opacity: .75; }
+button, input { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--wood); outline-offset: 2px; }
+
+.top { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-start; pointer-events: none; z-index: 2; }
+.brand { pointer-events: auto; background: var(--surface); backdrop-filter: blur(8px); border-radius: 10px; padding: 9px 14px 8px; box-shadow: var(--shadow); }
+.eyebrow { margin: 0; font: 700 11px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.brand h1 { margin: 2px 0 0; font: 800 25px/1 var(--display); }
+.bar { pointer-events: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 2px; min-width: 0; }
+.group { display: inline-flex; background: var(--surface); backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; box-shadow: var(--shadow); }
+.group button { border: 0; background: none; border-radius: 999px; padding: 6px 13px; font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.group button:hover { background: var(--hover); }
+.group button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.find { position: relative; }
+.find input { width: 220px; max-width: 60vw; border: 1px solid var(--line); background: var(--surface); backdrop-filter: blur(8px); border-radius: 999px; padding: 7px 14px; font-size: 13.5px; box-shadow: var(--shadow); }
+.find ul { position: absolute; top: calc(100% + 6px); left: 0; width: 300px; max-width: 86vw; max-height: 50vh; overflow: auto; margin: 0; padding: 4px; list-style: none;
+  background: var(--surface); backdrop-filter: blur(10px); border-radius: 10px; box-shadow: var(--shadow); }
+.find li button { width: 100%; text-align: left; border: 0; background: none; padding: 7px 10px; border-radius: 7px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+.find li button:hover, .find li button.on { background: var(--hover); }
+.find li small { color: var(--muted); font: 700 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; margin-left: auto; flex: none; }
+
+#card { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 330px; max-width: calc(100% - 32px); z-index: 2;
+  background: var(--surface); backdrop-filter: blur(10px); border-radius: 12px; box-shadow: var(--shadow); padding: 14px 16px 12px; }
+#card h2 { margin: 4px 0 6px; font: 800 21px/1.12 var(--display); text-wrap: balance; padding-right: 22px; }
+#card p { margin: 0 0 6px; font-size: 14px; }
+#card .chip { display: inline-flex; align-items: center; gap: 6px; font: 700 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+#card .chip i { width: 9px; height: 9px; border-radius: 50%; }
+#card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 8px 0; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+#card dt { color: var(--muted); }
+#card dd { margin: 0; }
+#card .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+#card .row button { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+#card .row button:hover { background: var(--hover); }
+#card .id { font: 700 11px var(--mono); color: var(--muted); margin-left: auto; }
+#card .x { position: absolute; top: 8px; right: 8px; border: 0; background: none; font-size: 18px; line-height: 1; padding: 4px 8px; border-radius: 6px; cursor: pointer; color: var(--muted); }
+#card .x:hover { background: var(--hover); }
+.hint { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 1; font: 700 11px var(--mono); letter-spacing: .06em; color: var(--muted);
+  background: var(--surface); padding: 6px 10px; border-radius: 8px; }
+#load { position: absolute; inset: 0; z-index: 3; display: grid; place-content: center; gap: 12px; justify-items: center; background: var(--scene); transition: opacity .5s; }
+#load b { font: 800 22px var(--display); }
+#load .track { width: 220px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+#load .fill { height: 100%; width: 0; background: var(--wood); transition: width .2s; }
+#load small { font: 700 11px var(--mono); color: var(--muted); letter-spacing: .08em; }
+#load.done { opacity: 0; pointer-events: none; }
+@media (max-width: 700px) {
+  .brand h1 { font-size: 20px; }
+  .bar { width: 100%; }
+  .group { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .find, .find input { width: 100%; max-width: none; }
+  .group button { padding: 6px 10px; font-size: 12.5px; }
+  #card { left: max(16px, env(safe-area-inset-left, 0px)); width: auto; max-height: 46vh; overflow: auto; }
+  .hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { body, #load, #load .fill { transition: none; } }
+</style>
+
+<div id="stage">
+  <canvas id="view" tabindex="0" aria-label="3D model of the Yazaki Makerspace. Drag to turn, pinch or scroll to zoom, tap a piece for details."></canvas>
+  <div id="labels"></div>
+  <div class="top">
+    <div class="brand">
+      <p class="eyebrow">Yazaki Makerspace · 1:1 model</p>
+      <h1>Makerspace 3D</h1>
+    </div>
+    <div class="bar">
+      <div class="group" role="group" aria-label="Look" id="looks"></div>
+      <div class="group" role="group" aria-label="Walls">
+        <button id="walls" aria-pressed="false" title="Show the walls full height">Full walls</button>
+        <button id="names" aria-pressed="true">Names</button>
+        <button id="home">Reset</button>
+      </div>
+      <div class="find">
+        <input id="q" type="search" placeholder="Find a machine or room" autocomplete="off" aria-label="Find a machine or room">
+        <ul id="hits" hidden></ul>
+      </div>
+    </div>
+  </div>
+  <div id="card" hidden></div>
+  <p class="hint">Drag to turn · right-drag to pan · scroll to zoom · tap a piece</p>
+  <div id="load"><b>Loading the Makerspace</b><div class="track"><div class="fill" id="fill"></div></div><small id="pct">0 of 8.8 MB</small></div>
+</div>
+
+<script>
+// Show why loading stopped, instead of a bar that never moves.
+window.__step = 'loading three.js';
+const __fail = m => { const p = document.getElementById('pct'); if (p && !window.__ok) { p.textContent = 'Stopped at ' + window.__step + ': ' + m; p.style.color = '#b23e31'; } };
+addEventListener('error', e => __fail(e.message || (e.target && (e.target.src || e.target.href)) || 'error'), true);
+addEventListener('unhandledrejection', e => __fail((e.reason && (e.reason.message || e.reason)) || 'rejected'));
+setTimeout(() => { if (!window.__ok) __fail('no progress after 30 s'); }, 30000);
+window.__t0 = Date.now();
+window.__beat = setInterval(() => { const b = document.querySelector('#load b'); if (window.__ok) return clearInterval(window.__beat); if (b) b.textContent = 'Loading: ' + window.__step + ' (' + Math.round((Date.now() - window.__t0) / 1000) + ' s)'; }, 1000);
+</script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/+esm';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js/+esm';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js/+esm';
+import { DRACOLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/DRACOLoader.js/+esm';
+import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js/+esm';
+import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js/+esm';
+import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/RenderPass.js/+esm';
+import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/UnrealBloomPass.js/+esm';
+import { OutputPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/OutputPass.js/+esm';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LOOKS = ['realistic', 'area-colour', 'blueprint', 'dark-glow'];
+const CATS = { door: 'Door', structure: 'Walls & fixtures', safety: 'Safety', seating: 'Seating', machine: 'Machine / equipment', table: 'Table / bench', storage: 'Storage', wall: 'Sign / wall item', other: 'Other' };
+const ftin = m => { const t = Math.round(m / .0254); return `${Math.floor(t / 12)} ft ${t % 12} in`; };
+
+// ---------- renderer, scene, camera
+const canvas = $('#view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 500);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * .49; controls.minDistance = 2; controls.maxDistance = 120;
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envTex = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+const hemi = new THREE.HemisphereLight(0xffffff, 0xb9b3a8, .3); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.4); sun.castShadow = true; scene.add(sun, sun.target);
+const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .7, .4, .12); composer.addPass(bloom); composer.addPass(new OutputPass());
+
+// ---------- data + model
+window.__step = 'room data';
+const [DATA, themes] = await Promise.all([
+  fetch('makerspace.json').then(r => r.json()),
+  Promise.all(LOOKS.map(n => fetch(`themes/${n}.json`).then(r => r.json()))),
+]);
+const TH = Object.fromEntries(LOOKS.map((n, i) => [n, themes[i]]));
+const roomBy = Object.fromEntries(DATA.rooms.map(r => [r.tag, r]));
+// Some hosts allow no background workers and no data: links, so the model is
+// downloaded here, rebuilt as a GLB in memory, and Draco is decoded on the page itself.
+window.__step = 'model download';
+const MODEL_MB = 8.2;
+const showMB = (got, total) => { $('#fill').style.width = Math.min(100, got / total * 100) + '%'; $('#pct').textContent = `${(got / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; };
+const res = await fetch('makerspace.gltf.json');
+if (!res.ok) throw new Error('model file ' + res.status);
+const total = +res.headers.get('content-length') || MODEL_MB * 1e6;
+const reader = res.body.getReader(); const parts = []; let got = 0;
+for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; showMB(got, total); }
+const raw = new Uint8Array(got); { let o = 0; for (const p of parts) { raw.set(p, o); o += p.length; } }
+window.__step = 'unpacking';
+const js = JSON.parse(new TextDecoder().decode(raw));
+const b64 = js.buffers[0].uri; delete js.buffers[0].uri;
+const bs = atob(b64.slice(b64.indexOf(',') + 1)); const bin = new Uint8Array(bs.length);
+for (let i = 0; i < bs.length; i++) bin[i] = bs.charCodeAt(i);
+const jsonBytes = new TextEncoder().encode(JSON.stringify(js));
+const jPad = (4 - jsonBytes.length % 4) % 4, bPad = (4 - bin.length % 4) % 4;
+const glb = new Uint8Array(12 + 8 + jsonBytes.length + jPad + 8 + bin.length + bPad); const dv = new DataView(glb.buffer);
+dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, glb.length, true);
+dv.setUint32(12, jsonBytes.length + jPad, true); dv.setUint32(16, 0x4E4F534A, true); glb.set(jsonBytes, 20); glb.fill(0x20, 20 + jsonBytes.length, 20 + jsonBytes.length + jPad);
+const b0 = 20 + jsonBytes.length + jPad; dv.setUint32(b0, bin.length + bPad, true); dv.setUint32(b0 + 4, 0x004E4942, true); glb.set(bin, b0 + 8);
+window.__step = 'Draco decoder';
+await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'draco/draco_decoder.js'; s.onload = ok; s.onerror = () => no(new Error('draco_decoder.js did not load')); document.head.appendChild(s); });
+const dracoModule = await new Promise(ok => { const cfg = { onModuleLoaded: m => ok({ m }) }; DracoDecoderModule(cfg); }).then(w => w.m);
+class PageDraco extends DRACOLoader {
+  preload() { return this; }
+  decodeGeometry(buffer, cfg) {
+    const D = dracoModule, dec = new D.Decoder(), arr = new Int8Array(buffer), mesh = new D.Mesh();
+    try {
+      const st = dec.DecodeArrayToMesh(arr, arr.byteLength, mesh);
+      if (!st.ok() || mesh.ptr === 0) throw new Error('Draco: ' + st.error_msg());
+      const g = { index: null, attributes: [] };
+      for (const name in cfg.attributeIDs) {
+        const T = globalThis[cfg.attributeTypes[name]];
+        const att = cfg.useUniqueIDs ? dec.GetAttributeByUniqueId(mesh, cfg.attributeIDs[name]) : dec.GetAttribute(mesh, dec.GetAttributeId(mesh, D[cfg.attributeIDs[name]]));
+        if (!att || !att.ptr) continue;
+        const nc = att.num_components(), nv = mesh.num_points() * nc, bytes = nv * T.BYTES_PER_ELEMENT;
+        const dt = { Float32Array: D.DT_FLOAT32, Int8Array: D.DT_INT8, Int16Array: D.DT_INT16, Int32Array: D.DT_INT32, Uint8Array: D.DT_UINT8, Uint16Array: D.DT_UINT16, Uint32Array: D.DT_UINT32 }[T.name];
+        const ptr = D._malloc(bytes); dec.GetAttributeDataArrayForAllPoints(mesh, att, dt, bytes, ptr);
+        const a = { name, array: new T(D.HEAPF32.buffer, ptr, nv).slice(), itemSize: nc }; D._free(ptr);
+        if (name === 'color') a.vertexColorSpace = cfg.vertexColorSpace;
+        g.attributes.push(a);
+      }
+      const ni = mesh.num_faces() * 3, ip = D._malloc(ni * 4); dec.GetTrianglesUInt32Array(mesh, ni * 4, ip);
+      g.index = { array: new Uint32Array(D.HEAPF32.buffer, ip, ni).slice(), itemSize: 1 }; D._free(ip);
+      return Promise.resolve(this._createGeometry(g));
+    } catch (e) { return Promise.reject(e); }
+    finally { D.destroy(mesh); D.destroy(dec); }
+  }
+}
+window.__step = 'decoding the model';
+const gltf = await new GLTFLoader().setDRACOLoader(new PageDraco()).parseAsync(glb.buffer, '');
+window.__step = 'building the scene';
+const model = gltf.scene; scene.add(model);
+const meshes = [];
+model.traverse(o => {
+  if (!o.isMesh) return;
+  const node = o.userData.type !== undefined ? o : o.parent;            // multi-material pieces: tags live on the parent node
+  o.userData = { ...node.userData, node }; const u = o.userData; o.castShadow = o.receiveShadow = true;
+  const mats = (Array.isArray(o.material) ? o.material : [o.material]).map(m => {
+    if (m.transmission > 0 || /^(glass|acrylic)/.test(m.name)) {
+      return new THREE.MeshStandardMaterial({ color: 0xdbe8ea, roughness: .05, metalness: 0, transparent: true, opacity: .22, depthWrite: false, name: m.name });
+    }
+    return m;
+  });
+  o.material = Array.isArray(o.material) ? mats : mats[0];
+  o.userData.real = o.material;
+  o.userData.role = u.type === 'shell' ? (u.cat === 'floor' ? 'floor' : u.cat === 'glass' ? 'glass' : 'wall')
+    : /stair|steps/.test(u.type || '') ? 'step' : u.cat === 'structure' || u.cat === 'door' ? 'wall' : 'thing';
+  if (mats.some(m => m.opacity < 1 && m.transparent) && u.type !== 'shell') o.castShadow = false;
+  meshes.push(o);
+});
+const box = new THREE.Box3().setFromObject(model); const C = box.getCenter(new THREE.Vector3()); const S = box.getSize(new THREE.Vector3());
+const span = Math.max(S.x, S.z);
+sun.position.set(C.x - span * .35, span * .9, C.z - span * .55); sun.target.position.copy(C);
+Object.assign(sun.shadow.camera, { left: -span * .7, right: span * .7, top: span * .7, bottom: -span * .7, near: 1, far: span * 3 });
+sun.shadow.mapSize.set(innerWidth < 700 ? 2048 : 4096, innerWidth < 700 ? 2048 : 4096); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
+
+// Electronics zone: no own floor slab, so a painted patch for the colour looks
+const zones = new THREE.Group(); scene.add(zones);
+for (const z of DATA.zones || []) {
+  const [x0, z0, x1, z1] = z.rect; const fl = roomBy[z.room]?.floor ?? 0;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshLambertMaterial({ color: DATA.areas[z.area].color }));
+  m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, fl + .006, (z0 + z1) / 2); m.userData = { area: z.area, role: 'zone' }; zones.add(m);
+}
+
+// ---------- looks
+const col = h => new THREE.Color(h);
+let edges = null;
+function buildEdges() {
+  edges = [];
+  for (const m of meshes) {
+    if (m.userData.role === 'glass') continue;
+    const g = new THREE.EdgesGeometry(m.geometry, 32);
+    const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ transparent: true })); l.raycast = () => {};
+    m.add(l); edges.push(l);
+  }
+}
+const flatCache = {};
+function flat(key, color, opacity, unlit) {
+  const k = [key, color.getHexString(), opacity, unlit].join('|');
+  return flatCache[k] ??= unlit
+    ? new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= .5, side: THREE.DoubleSide })
+    : new THREE.MeshLambertMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= .5 });
+}
+let look = 'realistic';
+function applyLook(name) {
+  look = name; const t = TH[name]; const dark = !!t.dark;
+  document.documentElement.dataset.mode = dark ? 'dark' : 'light';
+  document.documentElement.style.setProperty('--scene', t.background);
+  document.documentElement.style.setProperty('--label', t.label?.color ?? '#0f1f23');
+  document.documentElement.style.setProperty('--halo', t.label?.halo ?? '#f8f6f2');
+  scene.background = col(t.background);
+  const real = name === 'realistic';
+  renderer.toneMapping = real ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; renderer.toneMappingExposure = t.exposure ?? 1;
+  scene.environment = real ? envTex : null;
+  hemi.color = col(t.lights.hemi[0]); hemi.groundColor = col(t.lights.hemi[1]); hemi.intensity = real ? t.lights.hemi[2] : t.lights.hemi[2] * .55;
+  sun.color = col(t.lights.sun[0]); sun.intensity = real ? 2.4 : t.lights.sun[1] * 1.6; sun.castShadow = !!t.lights.shadows;
+  const f = t.floor, w = t.wall, s = t.step ?? {}, th = t.thing, unlit = !!t.unlit;
+  const areaCol = code => code && DATA.areas[code] ? col(DATA.areas[code].color) : null;
+  for (const m of meshes) {
+    const u = m.userData;
+    if (real) { m.material = u.real; continue; }
+    let mat;
+    if (u.role === 'floor') {
+      const a = f.mode === 'area' && u.room !== '144-workshop-full' ? areaCol(u.area) : null;
+      mat = f.mode === 'area' ? flat('floor', a ? a.clone().lerp(col(f.base ?? '#fff'), f.mix ?? 0) : col(f.support), 1, unlit) : flat('floor', col(f.color), f.opacity ?? 1, unlit);
+    } else if (u.role === 'glass') mat = unlit ? flat('wall', col(w.color), w.opacity ?? 1, true) : flat('glass', col(w.color).lerp(col('#cfe3ea'), .5), dark ? .3 : .22, false);
+    else if (u.role === 'wall') mat = flat('wall', col(w.color), w.opacity ?? 1, unlit);
+    else if (u.role === 'step') mat = flat('step', col(s.color ?? w.color), s.opacity ?? 1, unlit);
+    else mat = flat('thing', col(th.color), th.opacity ?? 1, unlit);
+    m.material = mat;
+  }
+  for (const z of zones.children) { z.visible = !real && f.mode === 'area'; if (z.visible) z.material.color = areaCol(z.userData.area).lerp(col(f.base ?? '#fff'), f.mix ?? 0); }
+  const e = t.edges ?? { mode: 'none' };
+  if (e.mode !== 'none' && !edges) buildEdges();
+  for (const l of edges ?? []) {
+    const u = l.parent.userData; const on = e.mode !== 'none' && (u.role !== 'floor' || e.floors);
+    l.visible = on; if (!on) continue;
+    if (e.mode === 'ink') { l.material.color = col(e.color); l.material.opacity = Math.max(e.opacity ?? 1, .35); }
+    else { const a = areaCol(u.area); l.material.color = a ? a.lerp(col('#fff'), e.lift ?? 0) : col(e.support);
+      l.material.opacity = (e.opacity ?? 1) * (u.role === 'wall' ? (e.wallOpacity ?? 1) : 1); }
+  }
+  bloom.enabled = !!t.bloom && innerWidth >= 700; if (t.bloom) { bloom.strength = t.bloom.strength; bloom.radius = t.bloom.radius; bloom.threshold = t.bloom.threshold; }
+  for (const b of $('#looks').children) b.setAttribute('aria-pressed', b.dataset.look === name);
+  try { localStorage.setItem('ms3d-look', name); } catch {}
+  showSel();
+}
+for (const n of LOOKS) { const b = document.createElement('button'); b.dataset.look = n; b.textContent = TH[n].title; b.onclick = () => applyLook(n); $('#looks').append(b); }
+
+// ---------- walls cut-away
+let fullWalls = false;
+function setWalls(v) { fullWalls = v; for (const m of meshes) if (m.userData.upper) m.visible = v; $('#walls').setAttribute('aria-pressed', v); }
+$('#walls').onclick = () => setWalls(!fullWalls);
+
+// ---------- labels
+const labels = [];
+for (const r of DATA.rooms) {
+  if (/^atrium-[23]|^149-hall-3/.test(r.tag)) continue;
+  const b = document.createElement('button'); b.className = 'room-label' + (r.makerspace ? '' : ' minor');
+  const a = r.area && DATA.areas[r.area];
+  b.innerHTML = (a ? `<i style="background:${a.color}"></i>` : '') + esc(r.name);
+  b.onclick = () => focusRoom(r);
+  $('#labels').append(b);
+  labels.push({ el: b, p: new THREE.Vector3((r.rect[0] + r.rect[2]) / 2, r.floor + 1.2, (r.rect[1] + r.rect[3]) / 2) });
+}
+$('#names').onclick = () => { const on = $('#labels').classList.toggle('off'); $('#names').setAttribute('aria-pressed', !on); };
+const v3 = new THREE.Vector3();
+function placeLabels() {
+  if ($('#labels').classList.contains('off')) return;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  for (const l of labels) {
+    v3.copy(l.p).project(camera);
+    const vis = v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1;
+    l.el.style.display = vis ? '' : 'none';
+    if (vis) l.el.style.transform = `translate(${(v3.x + 1) / 2 * w}px, ${(1 - v3.y) / 2 * h}px) translate(-50%, -50%)`;
+  }
+}
+
+// ---------- camera moves
+let tween = null;
+function flyTo(target, dist, dir = new THREE.Vector3(.55, .95, .75)) {
+  const to = target.clone().add(dir.clone().normalize().multiplyScalar(dist));
+  tween = { t: 0, p0: camera.position.clone(), p1: to, c0: controls.target.clone(), c1: target.clone() };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) tween.t = 1;
+}
+function home() { flyTo(new THREE.Vector3(C.x, 0, C.z + span * .04), span * 1.2); }
+$('#home').onclick = () => { select(null); home(); history.replaceState(null, '', location.pathname + location.search); };
+function focusRoom(r) {
+  const c = new THREE.Vector3((r.rect[0] + r.rect[2]) / 2, r.floor, (r.rect[1] + r.rect[3]) / 2);
+  flyTo(c, Math.max(r.rect[2] - r.rect[0], r.rect[3] - r.rect[1]) * 1.25 + 3); select({ room: r });
+}
+function focusPiece(m) {
+  const b = new THREE.Box3().setFromObject(m.userData.node || m); const c = b.getCenter(new THREE.Vector3()); const s = b.getSize(new THREE.Vector3());
+  flyTo(c, Math.max(s.x, s.y, s.z) * 2.2 + 2.5); select({ mesh: m });
+}
+
+// ---------- selection + card
+const selBox = new THREE.Box3Helper(new THREE.Box3(), 0xd1a13f); selBox.visible = false; scene.add(selBox);
+let sel = null;
+function select(s) { sel = s; showSel(); }
+function showSel() {
+  const card = $('#card');
+  if (!sel) { card.hidden = true; selBox.visible = false; return; }
+  let html = '', hash = '';
+  if (sel.mesh) {
+    const u = sel.mesh.userData; const r = roomBy[u.room]; const o = DATA.objects[u.id] || {}; const a = u.area && DATA.areas[u.area];
+    selBox.box.setFromObject(sel.mesh.userData.node || sel.mesh); selBox.material.color = col(TH[look].dark ? '#e6f0ff' : '#c4652d'); selBox.visible = true;
+    html = `<p class="chip">${a ? `<i style="background:${a.color}"></i>${esc(a.name)} · ` : ''}${esc(r?.name ?? '')}</p>
+      <h2>${esc((u.name || u.id).split(' (')[0])}</h2>
+      <dl>${o.w ? `<dt>Size</dt><dd>${o.w.toFixed(2)} × ${o.d.toFixed(2)} × ${o.h.toFixed(2)} m</dd><dt></dt><dd>${ftin(o.w)} × ${ftin(o.d)} × ${ftin(o.h)}</dd>` : ''}
+      <dt>Kind</dt><dd>${esc(CATS[u.cat] ?? 'Other')}</dd></dl>`;
+    hash = u.id;
+  } else {
+    const r = sel.room; const w = r.rect[2] - r.rect[0], d = r.rect[3] - r.rect[1]; const a = r.area && DATA.areas[r.area];
+    selBox.visible = false;
+    html = `<p class="chip">${a ? `<i style="background:${a.color}"></i>Skill area` : r.makerspace ? 'Makerspace room' : 'Building'}${r.code ? ' · ' + esc(r.code) : ''}</p>
+      <h2>${esc(r.name)}</h2>
+      <dl><dt>Size</dt><dd>${w.toFixed(1)} × ${d.toFixed(1)} m (${ftin(w)} × ${ftin(d)})</dd>
+      <dt>Area</dt><dd>${Math.round(w * d)} m² · ${Math.round(w * d * 10.764)} sq ft</dd>
+      <dt>Ceiling</dt><dd>${(r.ceiling - r.floor).toFixed(2)} m · ${ftin(r.ceiling - r.floor)}</dd></dl>`;
+    hash = 'room-' + r.tag;
+  }
+  card.innerHTML = `<button class="x" aria-label="Close">×</button>${html}<div class="row"><button id="copy">Copy link</button><span class="id">${esc(hash.replace('room-', ''))}</span></div>`;
+  card.hidden = false;
+  card.querySelector('.x').onclick = () => select(null);
+  card.querySelector('#copy').onclick = async e => {
+    history.replaceState(null, '', '#' + hash); const url = location.href;
+    try { await navigator.clipboard.writeText(url); e.target.textContent = 'Copied'; } catch { e.target.textContent = '#' + hash; }
+  };
+}
+
+// ---------- picking (tap, not drag)
+const ray = new THREE.Raycaster(); let down = null;
+canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
+  const hit = ray.intersectObjects(meshes.filter(m => m.visible), false).find(h => h.object.userData.role !== 'glass');
+  if (!hit) return select(null);
+  const u = hit.object.userData;
+  if (u.type === 'shell') { const rm = roomBy[u.room]; if (rm) select({ room: rm }); }
+  else select({ mesh: hit.object });
+});
+
+// ---------- search
+const index = [
+  ...DATA.rooms.filter(r => !/^atrium-[234]$|^149-hall-[23]$/.test(r.tag)).map(r => ({ label: r.name, sub: r.code || 'room', go: () => focusRoom(r) })),
+  ...meshes.filter((m, i, a) => m.userData.id && !m.userData.upper && !['structure', 'door'].includes(m.userData.cat) && a.findIndex(n => n.userData.id === m.userData.id && !n.userData.upper) === i)
+    .map(m => ({ label: (m.userData.name || '').split(' (')[0], sub: roomBy[m.userData.room]?.name ?? '', go: () => focusPiece(m) })),
+];
+let hits = [], hi = 0;
+function showHits() {
+  const q = $('#q').value.trim().toLowerCase(); const ul = $('#hits');
+  hits = q.length < 2 ? [] : index.filter(i => (i.label + ' ' + i.sub).toLowerCase().includes(q)).slice(0, 12); hi = 0;
+  ul.hidden = !hits.length;
+  ul.innerHTML = hits.map((h, i) => `<li><button data-i="${i}" class="${i === hi ? 'on' : ''}">${esc(h.label)}<small>${esc(h.sub)}</small></button></li>`).join('');
+}
+$('#q').addEventListener('input', showHits);
+$('#q').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hi = (hi + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % Math.max(hits.length, 1);
+    [...$('#hits').querySelectorAll('button')].forEach((b, i) => b.classList.toggle('on', i === hi)); }
+  if (e.key === 'Enter' && hits[hi]) { hits[hi].go(); $('#hits').hidden = true; $('#q').blur(); }
+  if (e.key === 'Escape') { $('#hits').hidden = true; }
+});
+$('#hits').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; hits[+b.dataset.i].go(); $('#hits').hidden = true; });
+
+// ---------- hash links: #LL-02 (a piece) or #room-151-laser (a room)
+function fromHash() {
+  const h = decodeURIComponent(location.hash.slice(1)); if (!h) return false;
+  if (h.startsWith('room-')) { const r = roomBy[h.slice(5)]; if (r) { focusRoom(r); return true; } }
+  const m = meshes.find(m => m.userData.id === h && !m.userData.upper); if (m) { focusPiece(m); return true; }
+  return false;
+}
+addEventListener('hashchange', fromHash);
+
+// ---------- loop
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+let saved = 'realistic'; try { saved = localStorage.getItem('ms3d-look') || saved; } catch {}
+applyLook(LOOKS.includes(saved) ? saved : 'realistic'); setWalls(false);
+camera.position.set(C.x + span * .75, span * .95, C.z + span * .95); controls.target.set(C.x, 0, C.z + span * .04);
+if (!fromHash()) home();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .05);
+  if (tween) {
+    tween.t = Math.min(1, tween.t + dt / 1.1); const k = tween.t < .5 ? 2 * tween.t * tween.t : 1 - (-2 * tween.t + 2) ** 2 / 2;
+    camera.position.lerpVectors(tween.p0, tween.p1, k); controls.target.lerpVectors(tween.c0, tween.c1, k);
+    if (tween.t >= 1) tween = null;
+  }
+  controls.update();
+  if (bloom.enabled) composer.render(); else renderer.render(scene, camera);
+  placeLabels();
+});
+window.__ok = true; $('#load').classList.add('done');
+</script>
