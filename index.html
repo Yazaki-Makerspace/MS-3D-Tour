@@ -53,6 +53,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--wood); outl
 
 #card { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 330px; max-width: calc(100% - 32px); z-index: 2;
   background: var(--surface); backdrop-filter: blur(10px); border-radius: 12px; box-shadow: var(--shadow); padding: 14px 16px 12px; }
+#card { max-height: calc(100% - 32px); overflow: auto; }
+#card h3 { margin: 10px 0 4px; font: 700 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+#card ul { margin: 0 0 4px; padding-left: 18px; font-size: 13.5px; }
+#card li { margin: 1px 0; }
+#card .lead { font-size: 14.5px; }
+#card a.book { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 999px; background: var(--ink); color: var(--paper); font-weight: 800; font-size: 13px; text-decoration: none; }
 #card h2 { margin: 4px 0 6px; font: 800 21px/1.12 var(--display); text-wrap: balance; padding-right: 22px; }
 #card p { margin: 0 0 6px; font-size: 14px; }
 #card .chip { display: inline-flex; align-items: center; gap: 6px; font: 700 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -100,6 +106,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--wood); outl
         <button id="walls" aria-pressed="false" title="Show the walls full height">Full walls</button>
         <button id="names" aria-pressed="true">Names</button>
         <button id="home">Reset</button>
+        <button id="fs" title="Fill the whole screen">Full screen</button>
       </div>
       <div class="find">
         <input id="q" type="search" placeholder="Find a machine or room" autocomplete="off" aria-label="Find a machine or room">
@@ -108,7 +115,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--wood); outl
     </div>
   </div>
   <div id="card" hidden></div>
-  <p class="hint">Drag to turn · right-drag to pan · scroll to zoom · tap a piece</p>
+  <p class="hint">Drag to turn · right-drag to pan · scroll to zoom · tap a room or machine</p>
   <div id="load"><b>Loading the Makerspace</b><div class="track"><div class="fill" id="fill"></div></div><small id="pct">0 of 8.8 MB</small></div>
 </div>
 
@@ -318,6 +325,10 @@ for (const n of LOOKS) { const b = document.createElement('button'); b.dataset.l
 let fullWalls = false;
 function setWalls(v) { fullWalls = v; for (const m of meshes) if (m.userData.upper) m.visible = v; $('#walls').setAttribute('aria-pressed', v); }
 $('#walls').onclick = () => setWalls(!fullWalls);
+{ const fs = $('#fs'); const st = document.getElementById('stage');
+  if (!document.fullscreenEnabled) { fs.onclick = () => window.open(location.href, '_blank', 'noopener'); fs.textContent = 'Open in new tab'; }
+  else { fs.onclick = () => document.fullscreenElement ? document.exitFullscreen() : st.requestFullscreen();
+    document.addEventListener('fullscreenchange', () => { fs.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; }); } }
 
 // ---------- labels
 const labels = [];
@@ -361,6 +372,34 @@ function focusPiece(m) {
   flyTo(c, Math.max(s.x, s.y, s.z) * 2.2 + 2.5); select({ mesh: m });
 }
 
+
+// ---------- what is in each room (shown on the room card)
+const BOOK = 'https://outlook.office.com/book/MakerspaceClasses@yazaki.onmicrosoft.com/';
+const INFO = {
+  '142-3d-photo-bbb-1': { lead: 'Print in 3D. 14 Bambu Lab printers, from the A1 Mini to the H2C. Start with 3D Printing Fundamentals.',
+    machines: ['5 Bambu Lab A1 Mini printers', '7 Bambu Lab P1S printers with AMS', 'Bambu Lab H2C and X1E', 'Creality Space Pi X4 filament dryer'],
+    classes: ['3D Printing Fundamentals', 'CAD for 3D Printing - TinkerCAD', '3D Printing Intermediate', 'CAD for 3D Printing - SolidCraft', '3D Printing Advanced'] },
+  '142-3d-photo-bbb-2': { lead: 'Headshots, passport photos and product shots on Sony cameras. AI image classes run here too.',
+    machines: ['Sony A7R III and Sony A7 III cameras', 'Sigma 24–70 mm F2.8 and Sony 28–70 mm lenses', 'Godox LST60 lightbox and turntable', 'Andonstar digital microscope'],
+    classes: ['Headshot & Passport Photography', 'Product Photography', 'AI Image 1: Restore & Remix', 'AI Image 2: Brand & Promotion'] },
+  '150-stitch': { lead: 'Sewing and embroidery.',
+    machines: ['Brother SE2000 embroidery machine', 'Janome Memory Craft 6650 sewing machine', 'Singer Professional serger', 'Galaxy tablet with Artspira'],
+    classes: ['Sewing', 'Embroidery'] },
+  '151-laser': { lead: 'Cut and engrave wood and acrylic. No PVC. Ever.',
+    machines: ['Creality Falcon 2 Pro laser', '40 W and 1.6 W laser modules', 'Rotary roller for cups and tumblers', 'FumeClear FC-350 fume extractor'],
+    classes: ['Laser 1.6W Diode - Creality Falcon 2 Pro', 'Laser 40W Diode - Creality Falcon 2 Pro'] },
+  '153-print': { lead: 'Vinyl, Cricut, sublimation, heat presses and large-format prints.',
+    machines: ['Cricut Maker 3', 'HP DesignJet Z9+ large-format printer', 'Epson EcoTank ET-8550', 'HTVRONT auto heat press', 'Dual flat heat press', 'Mug press and 2 tumbler presses'],
+    classes: ['Cricut', 'DyeSub & Heat Press', 'Large Format Printing'] },
+  '144-workshop-full': { title: 'Workshop and Electronics', area: 'EI', lead: 'The big shared room. Solder boards and wires at the Electronics benches. Test them with scopes and meters. The Community Meeting is here on Thursdays at noon.',
+    machines: ['PACE PRC2000 solder station', '3 oscilloscopes: Keysight, Rohde & Schwarz, Fluke', '3 Keysight multimeters', '2 GW Instek power supplies', 'HP 33120A waveform generator', 'Andonstar digital microscope'],
+    classes: ['Board Soldering', 'Wire Soldering'] },
+  '140-office-hub-2': { lead: 'A meeting room with a Surface Hub. A folding wall opens it into the office. The chess classes meet here.', classes: ['Check Makers 101', 'Check Makers 102'] },
+  '140-office-hub-1': { lead: 'The staff office. Find a staff member here. Pick up Maker Store orders here.' },
+  '143-bbb-workshop': { lead: 'Storage for projects in progress. One blue bin per project.' },
+  '146-storage': { lead: 'Tools and supplies. Put everything back where it lives.' },
+};
+const list = (t, a) => a && a.length ? `<h3>${t}</h3><ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
 // ---------- selection + card
 const selBox = new THREE.Box3Helper(new THREE.Box3(), 0xd1a13f); selBox.visible = false; scene.add(selBox);
 let sel = null;
@@ -380,8 +419,10 @@ function showSel() {
   } else {
     const r = sel.room; const w = r.rect[2] - r.rect[0], d = r.rect[3] - r.rect[1]; const a = r.area && DATA.areas[r.area];
     selBox.visible = false;
-    html = `<p class="chip">${a ? `<i style="background:${a.color}"></i>Skill area` : r.makerspace ? 'Makerspace room' : 'Building'}${r.code ? ' · ' + esc(r.code) : ''}</p>
-      <h2>${esc(r.name)}</h2>
+    const inf = INFO[r.tag]; const ai = (inf && inf.area && DATA.areas[inf.area]) || a;
+    html = `<p class="chip">${ai ? `<i style="background:${ai.color}"></i>Skill area` : r.makerspace ? 'Makerspace room' : 'Building'}${r.code ? ' · ' + esc(r.code) : ''}</p>
+      <h2>${esc(inf?.title || r.name)}</h2>
+      ${inf ? `<p class="lead">${esc(inf.lead)}</p>${list('Machines', inf.machines)}${list('Classes', inf.classes)}${inf.classes ? `<a class="book" href="${BOOK}" target="_blank" rel="noopener">Book a class</a>` : ''}<h3>Room</h3>` : ''}
       <dl><dt>Size</dt><dd>${w.toFixed(1)} × ${d.toFixed(1)} m (${ftin(w)} × ${ftin(d)})</dd>
       <dt>Area</dt><dd>${Math.round(w * d)} m² · ${Math.round(w * d * 10.764)} sq ft</dd>
       <dt>Ceiling</dt><dd>${(r.ceiling - r.floor).toFixed(2)} m · ${ftin(r.ceiling - r.floor)}</dd></dl>`;
