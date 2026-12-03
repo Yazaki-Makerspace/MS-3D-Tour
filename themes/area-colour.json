@@ -1,0 +1,47 @@
+{
+  "title": "Area colour",
+  "label": {
+    "color": "#0f1f23",
+    "halo": "#f8f6f2"
+  },
+  "note": "White model. Each skill area's floor in its Design System colour.",
+  "background": "#f3efe7",
+  "dark": false,
+  "tone": "none",
+  "env": false,
+  "lights": {
+    "hemi": [
+      "#ffffff",
+      "#d6d0c4",
+      2.6
+    ],
+    "sun": [
+      "#ffffff",
+      0.9
+    ],
+    "shadows": true
+  },
+  "floor": {
+    "mode": "area",
+    "support": "#e4dfd6",
+    "mix": 0.22,
+    "base": "#ffffff"
+  },
+  "wall": {
+    "color": "#fbfaf7",
+    "rough": 1,
+    "cap": "#0f1f23"
+  },
+  "step": {
+    "color": "#d8d2c6"
+  },
+  "thing": {
+    "mode": "flat",
+    "color": "#fbfaf7"
+  },
+  "edges": {
+    "mode": "ink",
+    "color": "#0f1f23",
+    "opacity": 0.22
+  }
+}

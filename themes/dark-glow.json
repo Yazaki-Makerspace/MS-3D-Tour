@@ -1,0 +1,54 @@
+{
+  "title": "Dark glow",
+  "note": "Dark solids with glowing edges in each skill area's colour.",
+  "background": "#071114",
+  "dark": true,
+  "tone": "none",
+  "env": false,
+  "lights": {
+    "hemi": [
+      "#5f7a80",
+      "#0a1416",
+      0.7
+    ],
+    "sun": [
+      "#9fb6bb",
+      0.35
+    ],
+    "shadows": false
+  },
+  "floor": {
+    "mode": "area",
+    "support": "#0c1a1d",
+    "mix": 0.8,
+    "base": "#0a1517"
+  },
+  "wall": {
+    "color": "#0e1d21",
+    "cap": "#22383d"
+  },
+  "step": {
+    "color": "#132529"
+  },
+  "thing": {
+    "mode": "flat",
+    "color": "#0f2024"
+  },
+  "edges": {
+    "mode": "area",
+    "support": "#5d8a90",
+    "lift": 0.3,
+    "opacity": 1,
+    "wallOpacity": 0.4,
+    "floors": true
+  },
+  "bloom": {
+    "strength": 0.7,
+    "radius": 0.4,
+    "threshold": 0.12
+  },
+  "label": {
+    "color": "#e8f3f2",
+    "halo": "#071114"
+  }
+}

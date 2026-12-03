@@ -1,0 +1,55 @@
+{
+  "title": "Blueprint",
+  "note": "Technical lines on navy, see-through fills, ground grid.",
+  "background": "#0d2547",
+  "dark": true,
+  "tone": "none",
+  "env": false,
+  "lights": {
+    "hemi": [
+      "#ffffff",
+      "#ffffff",
+      1.0
+    ],
+    "sun": [
+      "#ffffff",
+      0
+    ],
+    "shadows": false
+  },
+  "unlit": true,
+  "floor": {
+    "mode": "flat",
+    "color": "#7fb2ff",
+    "opacity": 0.06
+  },
+  "wall": {
+    "color": "#9cc4ff",
+    "opacity": 0.1,
+    "cap": "#cfe2ff"
+  },
+  "step": {
+    "color": "#9cc4ff",
+    "opacity": 0.12
+  },
+  "thing": {
+    "mode": "flat",
+    "color": "#9cc4ff",
+    "opacity": 0.08
+  },
+  "edges": {
+    "mode": "ink",
+    "color": "#e6f0ff",
+    "opacity": 0.85,
+    "floors": true
+  },
+  "grid": {
+    "color": "#3d6aa8",
+    "opacity": 0.35,
+    "step": 0.6096
+  },
+  "label": {
+    "color": "#e6f0ff",
+    "halo": "#0d2547"
+  }
+}

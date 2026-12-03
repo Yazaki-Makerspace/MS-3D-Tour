@@ -1,0 +1,79 @@
+{
+  "title": "Realistic",
+  "note": "Real-looking finishes and soft daylight. No skill-area colour. Furniture keeps the colour seen in the photos.",
+  "background": "#e9e6df",
+  "dark": false,
+  "tone": "aces",
+  "exposure": 1.05,
+  "env": true,
+  "lights": {
+    "hemi": [
+      "#ffffff",
+      "#b9b3a8",
+      0.25
+    ],
+    "sun": [
+      "#fff1dc",
+      3.0
+    ],
+    "shadows": true
+  },
+  "floor": {
+    "mode": "finish",
+    "finishes": {
+      "tile": {
+        "color": "#d9d5cc",
+        "texture": "tile",
+        "rough": 0.55
+      },
+      "stone": {
+        "color": "#d8cfbf",
+        "texture": "tile",
+        "rough": 0.35
+      }
+    }
+  },
+  "wall": {
+    "color": "#f1efea",
+    "rough": 0.9,
+    "cap": "#2b2b2b"
+  },
+  "step": {
+    "color": "#9b9b96",
+    "nosing": "#e0b52b"
+  },
+  "thing": {
+    "mode": "real"
+  },
+  "materials": {
+    "wood": {
+      "texture": "wood",
+      "rough": 0.6
+    },
+    "laminate": {
+      "rough": 0.45
+    },
+    "metal": {
+      "rough": 0.38,
+      "metal": 0.55
+    },
+    "machine": {
+      "rough": 0.42,
+      "metal": 0.15
+    },
+    "board": {
+      "rough": 0.8
+    },
+    "fabric": {
+      "rough": 0.95
+    }
+  },
+  "edges": {
+    "mode": "none"
+  },
+  "label": {
+    "color": "#0f1f23",
+    "halo": "#f8f6f2"
+  },
+  "envIntensity": 0.3
+}
